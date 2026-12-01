@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bind_tools vs with_structured_output</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --card: #f6f8fa;
+  --code-bg: #f6f8fa;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --accent-green: #1a7f37;
+  --warn: #d4a72c;
+  --q-bg: #f0f4fa;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 840px; margin: 0 auto; padding: 28px 20px 60px; }
+
+.q {
+  background: var(--q-bg);
+  border: 1px solid #c8d9ed;
+  border-left: 5px solid var(--accent);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+.q small {
+  display: block;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: .75rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.q p { margin: 0; font-weight: 600; font-size: 1.05rem; }
+
+.core-box {
+  background: #fbfcfd;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 20px 0;
+}
+.core-box p { margin: 4px 0; font-size: 0.98rem; }
+.core-box strong { color: #1f2328; }
+
+.contrast-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+@media (max-width: 680px) {
+  .contrast-grid { grid-template-columns: 1fr; }
+}
+
+.contrast-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+.contrast-card.action { border-top: 4px solid var(--accent); }
+.contrast-card.format { border-top: 4px solid var(--accent-green); }
+
+.contrast-card h4 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tag-blue { background: #e8f2fc; color: var(--accent); border: 1px solid #bcd7f5; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+.tag-green { background: #e6f6eb; color: var(--accent-green); border: 1px solid #b6e3c4; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+
+h2 {
+  font-size: 1.25rem;
+  margin: 36px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  color: #1f2328;
+}
+h3 { font-size: 1.05rem; margin: 20px 0 8px; color: #1f2328; }
+
+p, li { max-width: 100%; }
+
+code {
+  background: #eff1f3;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font: .88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: 12px 0 16px;
+}
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: .86rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.token-comment { color: #6e7781; font-style: italic; }
+.token-string { color: #0a3069; }
+.token-keyword { color: #cf222e; font-weight: 600; }
+.token-func { color: #8250df; }
+
+.table-wrap { overflow-x: auto; margin: 20px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { border: 1px solid var(--border); padding: 10px 14px; text-align: left; vertical-align: top; }
+th { background: var(--card); font-weight: 600; }
+tr:nth-child(even) { background: #fafbfc; }
+
+.flow-step {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+}
+.flow-step h3 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+.step-num {
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+.step-num.green { background: var(--accent-green); }
+
+.summary-list {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-top: 24px;
+}
+.summary-list ul { margin: 0; padding-left: 20px; }
+.summary-list li { margin: 8px 0; }
+
+ul { padding-left: 22px; }
+li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<div class="q">
+  <small>Question</small>
+  <p>StructuredTool will give input to the LLM through the bind_tool and then finally will give the with_structure_output &mdash; is my understanding correct?</p>
+</div>
+
+<div class="core-box">
+  <p><strong>Your understanding is on the right track, but there is one important distinction to clarify between <code>bind_tools</code> and <code>with_structured_output</code>.</strong></p>
+  <p>They serve two different purposes in LangChain and LangGraph:</p>
+</div>
+
+<div class="contrast-grid">
+  <div class="contrast-card action">
+    <h4><span class="tag-blue">ACTION / TOOL CALLING</span> 1. <code>bind_tools([tax_tool])</code></h4>
+    <p>The LLM outputs arguments so Python can <strong>EXECUTE</strong> the function/tool to retrieve data or compute values.</p>
+  </div>
+  <div class="contrast-card format">
+    <h4><span class="tag-green">FINAL FORMATTING</span> 2. <code>with_structured_output(Schema)</code></h4>
+    <p>The LLM formats its <strong>FINAL RESPONSE</strong> as a typed Pydantic object or JSON rather than plain conversational text.</p>
+  </div>
+</div>
+
+<h2>1. Where your understanding is 100% CORRECT</h2>
+<ul>
+  <li>
+    <strong><code>StructuredTool</code> provides the schema to the LLM via <code>bind_tools</code>:</strong><br>
+    Yes! When you write:
+<pre><code>model_with_tools = model.bind_tools([tax_tool])</code></pre>
+    <code>StructuredTool</code> automatically extracts the tool's <code>name</code>, <code>description</code>, and <code>args</code> (JSON schema) and feeds them into the LLM API request.
+  </li>
+  <li>
+    <strong>When the LLM decides to call the tool, it returns structured input for your function:</strong>
+<pre><code>{<span class="token-string">"name"</span>: <span class="token-string">"calculate_tax"</span>, <span class="token-string">"args"</span>: {<span class="token-string">"income"</span>: <span class="token-keyword">100000.0</span>, <span class="token-string">"tax_rate"</span>: <span class="token-keyword">0.15</span>}}</code></pre>
+  </li>
+  <li>
+    <strong><code>ToolNode</code> in LangGraph takes this structured input, runs <code>tax_tool.invoke(...)</code>, and gets <code>15000.0</code>.</strong>
+  </li>
+</ul>
+
+<h2>2. The Difference: <code>bind_tools</code> vs <code>with_structured_output</code></h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th><code>model.bind_tools([StructuredTool])</code></th>
+      <th><code>model.with_structured_output(PydanticModel)</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>What do you pass into it?</strong></td>
+      <td>A <strong><code>StructuredTool</code></strong> (with an executable Python <code>func</code>)</td>
+      <td>A <strong><code>Pydantic BaseModel</code></strong> class (just a data schema, no code to run)</td>
+    </tr>
+    <tr>
+      <td><strong>What is the goal?</strong></td>
+      <td><strong>Action / Execution:</strong> Call external APIs/tools and return results to the agent</td>
+      <td><strong>Formatting / Extraction:</strong> Force the LLM's final response into a structured object</td>
+    </tr>
+    <tr>
+      <td><strong>Does it execute code?</strong></td>
+      <td> <strong>Yes:</strong> <code>tax_tool.func(...)</code> executes in Python</td>
+      <td>❌ <strong>No:</strong> It only validates and parses LLM text into a Pydantic object</td>
+    </tr>
+    <tr>
+      <td><strong>Return type</strong></td>
+      <td><code>AIMessage</code> with <code>tool_calls=[...]</code></td>
+      <td>An instance of your Pydantic class (e.g. <code>TaxReport(...)</code>)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2>3. How they can work together in a LangGraph Workflow</h2>
+<p>In a complete LangGraph agent (like the flow map in your notes), they are often used in <strong>two separate stages</strong>:</p>
+
+<!-- Visual Workflow Flowchart -->
+<div style="background:#ffffff; border:1px solid var(--border); border-radius:10px; padding:18px; margin:20px 0; box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+  <svg viewBox="0 0 780 430" style="width:100%; height:auto; display:block; font-family:system-ui,-apple-system,sans-serif;">
+    <defs>
+      <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0969da"/>
+      </marker>
+      <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1a7f37"/>
+      </marker>
+      <marker id="arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#57606a"/>
+      </marker>
+    </defs>
+
+    <!-- User Prompt -->
+    <rect x="220" y="15" width="340" height="42" rx="6" fill="#f6f8fa" stroke="#0969da" stroke-width="1.5"/>
+    <text x="390" y="41" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">User: "Income $100k, tax rate 15%"</text>
+
+    <!-- Arrow to Step 1 -->
+    <line x1="390" y1="57" x2="390" y2="82" stroke="#0969da" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+    <!-- Step 1 Container -->
+    <rect x="40" y="85" width="700" height="150" rx="8" fill="#f4f8fd" stroke="#0969da" stroke-width="1.5" stroke-dasharray="5,4"/>
+    <text x="60" y="108" font-size="12" font-weight="700" fill="#0969da" letter-spacing="0.04em">STEP 1: Tool Execution via bind_tools (Action Loop)</text>
+
+    <!-- Box A: Agent Model -->
+    <rect x="70" y="122" width="260" height="54" rx="6" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+    <text x="200" y="145" text-anchor="middle" font-size="13" font-weight="700" fill="#1f2328">1. Agent Model</text>
+    <text x="200" y="163" text-anchor="middle" font-size="11" font-family="monospace" fill="#57606a">bind_tools([tax_tool])</text>
+
+    <!-- Arrow to ToolNode -->
+    <line x1="330" y1="140" x2="438" y2="140" stroke="#0969da" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+    <text x="385" y="133" text-anchor="middle" font-size="11" font-weight="600" fill="#0969da">emits tool_call</text>
+
+    <!-- Box B: ToolNode -->
+    <rect x="450" y="122" width="260" height="54" rx="6" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+    <text x="580" y="145" text-anchor="middle" font-size="13" font-weight="700" fill="#1f2328">ToolNode</text>
+    <text x="580" y="163" text-anchor="middle" font-size="11" font-family="monospace" fill="#57606a">StructuredTool.invoke</text>
+
+    <!-- Return Arrow loop -->
+    <path d="M 580 176 L 580 205 L 200 205 L 200 184" fill="none" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+    <text x="390" y="198" text-anchor="middle" font-size="11" font-weight="600" fill="#1a7f37">returns ToolMessage: 15000.0</text>
+
+    <!-- Arrow from Step 1 to Step 2 -->
+    <line x1="390" y1="235" x2="390" y2="265" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow-gray)"/>
+    <text x="402" y="254" font-size="11" font-weight="600" fill="#57606a">All tools finished</text>
+
+    <!-- Step 2 Container -->
+    <rect x="40" y="268" width="700" height="135" rx="8" fill="#f3faf5" stroke="#1a7f37" stroke-width="1.5" stroke-dasharray="5,4"/>
+    <text x="60" y="291" font-size="12" font-weight="700" fill="#1a7f37" letter-spacing="0.04em">STEP 2: Final Formatting via with_structured_output</text>
+
+    <!-- Box C: Finalize Model -->
+    <rect x="70" y="306" width="280" height="56" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="210" y="330" text-anchor="middle" font-size="13" font-weight="700" fill="#1f2328">2. Finalize Model</text>
+    <text x="210" y="348" text-anchor="middle" font-size="11" font-family="monospace" fill="#57606a">with_structured_output(TaxReport)</text>
+
+    <!-- Arrow to Output -->
+    <line x1="350" y1="334" x2="428" y2="334" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+    <text x="390" y="326" text-anchor="middle" font-size="11" font-weight="600" fill="#1a7f37">formats</text>
+
+    <!-- Box D: Output Result -->
+    <rect x="440" y="306" width="270" height="56" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="575" y="328" text-anchor="middle" font-size="13" font-weight="700" fill="#1a7f37">Pydantic Object</text>
+    <text x="575" y="348" text-anchor="middle" font-size="11" font-family="monospace" fill="#1f2328">TaxReport(total_tax=15000.0)</text>
+  </svg>
+</div>
+
+<details style="margin: 14px 0 24px;">
+  <summary style="font-size: 0.85rem; color: var(--muted); cursor: pointer; font-weight: 500;">View Mermaid Flowchart Syntax</summary>
+<pre><code>flowchart TD
+    User["User: 'Income $100k, tax rate 15%'"] --&gt; AgentNode
+    
+    subgraph Step 1: Tool Execution via bind_tools
+        AgentNode["1. Agent Model (bind_tools([tax_tool]))"] --&gt;|"emits tool_call"| ToolNode["ToolNode (StructuredTool.invoke)"]
+        ToolNode --&gt;|"returns ToolMessage: 15000.0"| AgentNode
+    end
+    
+    subgraph Step 2: Final Formatting via with_structured_output
+        AgentNode --&gt;|"All tools finished"| FinalNode["2. Finalize Model with_structured_output(TaxReport)"]
+        FinalNode --&gt; Result["Pydantic Object: TaxReport(total_tax=15000.0, status='calculated')"]
+    end</code></pre>
+</details>
+
+<div class="flow-step">
+  <h3><span class="step-num">Step 1</span> Calculate using <code>bind_tools</code> (Action Phase)</h3>
+  <p>The model uses the tool to do the calculation:</p>
+<pre><code><span class="token-comment"># The model uses the tool to do the calculation</span>
+agent_model = model.bind_tools([tax_tool])
+
+<span class="token-comment"># Output: AIMessage with tool_calls ──► ToolNode executes calculate_tax ──► 15000.0</span></code></pre>
+</div>
+
+<div class="flow-step">
+  <h3><span class="step-num green">Step 2</span> Format the final response using <code>with_structured_output</code> (Formatting Phase)</h3>
+  <p>Force the final LLM response to be a structured Pydantic object:</p>
+<pre><code><span class="token-keyword">class</span> <span class="token-func">TaxReport</span>(BaseModel):
+    income: float
+    tax_rate: float
+    calculated_tax: float
+    summary: str
+
+<span class="token-comment"># Force the final LLM response to be a structured Pydantic object</span>
+final_model = model.with_structured_output(TaxReport)
+report = final_model.invoke(messages)
+
+<span class="token-comment"># Output: TaxReport(income=100000.0, tax_rate=0.15, calculated_tax=15000.0, summary="Your tax is $15,000")</span></code></pre>
+</div>
+
+<div class="summary-list">
+  <h3>Summary</h3>
+  <ul>
+    <li><strong><code>StructuredTool + bind_tools</code>:</strong> Gives the LLM the tools it can <strong>execute</strong> to fetch data or compute numbers.</li>
+    <li><strong><code>with_structured_output</code>:</strong> Tells the LLM to format its <strong>final response</strong> as a Pydantic schema instead of plain English text.</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>

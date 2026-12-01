@@ -1,0 +1,61 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>async/await in agentic AI</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;background:#fff;color:#1f2328;max-width:860px;margin:0 auto;padding:32px 40px;line-height:1.55;font-size:16px}
+h2{font-size:1.35em;border-bottom:1px solid #d8dee4;padding-bottom:.3em;margin-top:1.4em}
+code{background:#eff1f3;padding:.15em .4em;border-radius:5px;font-size:.88em;font-family:Menlo,Consolas,monospace}
+pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto;line-height:1.4}
+pre code{background:none;padding:0}
+.q{background:#f0f4fa;border-left:4px solid #4a7bd0;padding:12px 16px;border-radius:6px;margin-bottom:1.2em}
+.q small{display:block;color:#59636e;font-weight:600;margin-bottom:2px}
+</style></head><body>
+<div class="q"><small>Question</small>In the real time of agentic AI creation, where will this async, await be used?</div>
+<p>Agent work is mostly waiting on I/O: LLM calls, tool calls to APIs, databases and web searches. <code>async</code>/<code>await</code> lets one process do other work during those waits instead of sitting blocked. In your file, <code>await asyncio.sleep(0.1)</code> stands in for a network call.</p>
+
+<h2>Where it's used in real agent systems</h2>
+
+<p><strong>1. Running tools in parallel</strong><br>
+When an LLM returns several tool calls, such as weather, stock price and web search, you can run them together:</p>
+<pre><code>results = await asyncio.gather(
+    search_web.ainvoke({"query": "..."}),
+    get_weather.ainvoke({"city": "Chennai"}),
+    get_stock.ainvoke({"symbol": "AAPL"}),
+)</code></pre>
+<p>Sequentially this takes 3s + 2s + 1s = 6s. In parallel it takes about 3s, the slowest call. LangGraph's <code>ToolNode</code> does this for you when you call <code>graph.ainvoke()</code>.</p>
+
+<p><strong>2. Web servers (FastAPI)</strong><br>
+An agent is usually exposed as an API. Each request waits on the LLM for seconds. With <code>async def</code>, one server handles hundreds of users at once. With sync code, each user ties up a worker thread.</p>
+<pre><code>@app.post("/chat")
+async def chat(req: ChatRequest):
+    return await graph.ainvoke({"messages": [req.message]})</code></pre>
+
+<p><strong>3. Streaming responses</strong><br>
+This is what gives you ChatGPT-style token-by-token output:</p>
+<pre><code>async for chunk in graph.astream(state, stream_mode="messages"):
+    yield chunk</code></pre>
+
+<p><strong>4. Multi-agent and parallel branches</strong><br>
+Several agents or graph branches can run at once, such as a researcher, a coder and a reviewer. LangGraph runs parallel nodes concurrently when you use the async API.</p>
+
+<p><strong>5. Real tools are async</strong><br>These typically expose async clients:</p>
+<ul>
+<li>HTTP calls (<code>httpx.AsyncClient</code>, <code>aiohttp</code>)</li>
+<li>Database drivers (<code>asyncpg</code>, Motor for MongoDB)</li>
+<li>Vector DB clients</li>
+<li>MCP servers and tool adapters</li>
+<li>The Groq and Tavily SDKs (<code>AsyncGroq</code>, async search)</li>
+</ul>
+
+<p><strong>6. Batch work, timeouts and retries</strong><br>
+Examples are processing 100 documents through an LLM with a concurrency limit (<code>asyncio.Semaphore</code>), or cancelling a slow tool with <code>asyncio.wait_for(tool(), timeout=10)</code>.</p>
+
+<h2>Rules of thumb</h2>
+<ul>
+<li>The sync forms are <code>.invoke()</code>, <code>.stream()</code> and <code>.batch()</code>. The async forms are <code>.ainvoke()</code>, <code>.astream()</code> and <code>.abatch()</code>. Use the async ones inside servers and anywhere you need concurrency.</li>
+<li><code>await</code> only works inside an <code>async def</code>.</li>
+<li><code>asyncio.run(main())</code>, as in your line 115, is only for scripts and entry points. Inside FastAPI or Jupyter the event loop already exists, so use <code>await</code> directly.</li>
+<li><code>async</code> doesn't help CPU-heavy work. It helps with waiting.</li>
+<li>Don't call blocking code such as <code>requests.get()</code> or <code>time.sleep()</code> inside an <code>async def</code>. It freezes the whole event loop. Use <code>httpx</code> and <code>asyncio.sleep</code> instead.</li>
+</ul>
+<p>For a standalone script making one LLM call, sync is fine. Async matters once you serve multiple users, call several tools at once, or stream output.</p>
+</body></html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StructuredTool vs Direct Python Function Call</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #59636e;
+    --border: #d0d7de;
+    --card: #f6f8fa;
+    --accent-blue: #0969da;
+    --accent-green: #1a7f37;
+    --accent-red: #cf222e;
+    --code-bg: #f6f8fa;
+    --q-bg: #f0f4fa;
+    --highlight-green: #dafbe1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.65rem; margin: 0 0 6px; font-weight: 700; color: #1f2328; }
+  .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: #24292f; }
+  h3 { font-size: 1.05rem; margin: 22px 0 8px; color: #1f2328; }
+
+  .question-card {
+    background: var(--q-bg);
+    border: 1px solid #c8d9ed;
+    border-left: 5px solid var(--accent-blue);
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin-bottom: 26px;
+  }
+  .question-card .label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-blue);
+    margin-bottom: 8px;
+  }
+  .question-card p { margin: 0 0 10px; font-weight: 500; font-size: 1rem; }
+
+  .insight-banner {
+    background: #eef8f1;
+    border: 1px solid #b6e3c4;
+    border-left: 5px solid var(--accent-green);
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin: 24px 0;
+  }
+  .insight-banner h3 { margin: 0 0 8px; color: var(--accent-green); font-size: 1.05rem; }
+  .insight-banner p { margin: 6px 0; font-size: 1rem; }
+  .insight-banner strong { color: #145a27; }
+
+  .quote-box {
+    background: #fff8e8;
+    border-left: 4px solid #d4a72c;
+    padding: 12px 18px;
+    border-radius: 6px;
+    font-style: italic;
+    color: #4d3800;
+    margin: 14px 0;
+  }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  :not(pre) > code {
+    background: #eff1f3;
+    border-radius: 5px;
+    padding: 0.15em 0.45em;
+    font-size: 0.88em;
+  }
+
+  .token-keyword { color: #cf222e; font-weight: 600; }
+  .token-func { color: #8250df; }
+  .token-string { color: #0a3069; }
+  .token-comment { color: #6e7781; font-style: italic; }
+
+  .superpower-card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+  .superpower-card h3 {
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.05rem;
+  }
+  .badge {
+    background: var(--accent-blue);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+  }
+
+  .table-wrap { overflow-x: auto; margin: 20px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+  th, td { border: 1px solid var(--border); padding: 10px 14px; text-align: left; vertical-align: top; }
+  th { background: var(--card); font-weight: 600; }
+  tr:nth-child(even) { background: #fafbfc; }
+
+  .note-footer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 0.92rem;
+    color: var(--muted);
+    margin-top: 24px;
+  }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1># 10. StructuredTool.from_function()</h1>
+<div class="meta">LangChain &middot; LangGraph &middot; Agentic AI Core Concepts</div>
+
+<div class="question-card">
+  <div class="label">Question</div>
+  <p>In this function, if I can call the Python methods directly: <code>calculate_tax</code> and it returns the result, then what is the use of:</p>
+<pre><code>tax_tool = StructuredTool.from_function(
+    func=calculate_tax,
+    name="calculate_tax",
+    description="Calculate tax for given income and tax rate",
+)
+tax_result = tax_tool.invoke(
+    {"income": 100000.0, "tax_rate": 0.15}
+)</code></pre>
+  <p>I could not understand.</p>
+</div>
+
+<div class="insight-banner">
+  <h3>This is one of the most important concepts to understand in Agentic AI:</h3>
+  <p>If <strong>you (the programmer)</strong> are running the code, you do <strong>NOT</strong> need <code>StructuredTool</code> &mdash; you should just call <code>calculate_tax(100000.0, 0.15)</code>.</p>
+  <p><strong>You wrap it in <code>StructuredTool</code> for the LLM, not for yourself.</strong></p>
+</div>
+
+<h2>Why does the LLM need StructuredTool?</h2>
+<p>A Large Language Model (like GPT-4, Gemini, or Llama) is just a text/JSON engine. <strong>It cannot run Python functions directly.</strong></p>
+
+<p>When a user asks:</p>
+<div class="quote-box">
+  "I earned $100,000 and my tax rate is 15%, what is my tax?"
+</div>
+
+<p>The LLM doesn't have your Python function in memory. For the LLM to use your function, it needs three things:</p>
+<ul>
+  <li><strong>A Name:</strong> What is this tool called? (<code>"calculate_tax"</code>)</li>
+  <li><strong>A Description:</strong> When and why should the LLM use it? (<code>"Calculate tax for given income and tax rate"</code>)</li>
+  <li><strong>A JSON Schema (<code>args_schema</code>):</strong> What parameters must the LLM generate, and what data types are required? (<code>income: float</code>, <code>tax_rate: float</code>)</li>
+</ul>
+
+<p><code>StructuredTool</code> packages your raw Python function into that exact contract.</p>
+
+<h2>What StructuredTool adds to your function</h2>
+<p>Run this in your code to see what <code>StructuredTool</code> created:</p>
+
+<pre><code><span class="token-func">print</span>(tax_tool.name)
+<span class="token-comment"># calculate_tax</span>
+
+<span class="token-func">print</span>(tax_tool.description)
+<span class="token-comment"># Calculate tax for given income and tax rate</span>
+
+<span class="token-func">print</span>(tax_tool.args)
+<span class="token-comment"># {'income': {'title': 'Income', 'type': 'number'}, 'tax_rate': {'title': 'Tax Rate', 'type': 'number'}}</span></code></pre>
+
+<p>A raw Python function like <code>calculate_tax</code> does <strong>not</strong> have <code>.args</code> or JSON schemas that can be converted into OpenAI/Gemini tool definitions.</p>
+
+<h2>The 4 Superpowers StructuredTool gives you</h2>
+
+<div class="superpower-card">
+  <h3><span class="badge">1</span> It lets you bind tools to the LLM</h3>
+  <p>You cannot pass a raw Python function to <code>bind_tools</code>:</p>
+<pre><code><span class="token-comment"># ❌ This will fail or have no schema:</span>
+model.bind_tools([calculate_tax])
+
+<span class="token-comment">#  This works because tax_tool provides the JSON schema to the model API:</span>
+model_with_tools = model.bind_tools([tax_tool])</code></pre>
+</div>
+
+<div class="superpower-card">
+  <h3><span class="badge">2</span> Automatic Input Validation (Pydantic)</h3>
+  <p>LLMs often make formatting mistakes (e.g. passing <code>"abc"</code> instead of a number).</p>
+  <ul>
+    <li>With <code>calculate_tax("abc", "xyz")</code>: your Python program crashes with <code>TypeError</code>.</li>
+    <li>With <code>tax_tool.invoke(...)</code>: <code>StructuredTool</code> automatically validates the types using Pydantic before calling your function, and returns a clean error message back to the LLM so it can retry.</li>
+  </ul>
+</div>
+
+<div class="superpower-card">
+  <h3><span class="badge">3</span> Integration with LangGraph (ToolNode)</h3>
+  <p>In LangGraph, you pass tools directly to <code>ToolNode</code>:</p>
+<pre><code>tool_node = ToolNode([tax_tool])</code></pre>
+  <p>When the LLM emits a tool call:</p>
+<pre><code>{<span class="token-string">"name"</span>: <span class="token-string">"calculate_tax"</span>, <span class="token-string">"args"</span>: {<span class="token-string">"income"</span>: <span class="token-keyword">100000.0</span>, <span class="token-string">"tax_rate"</span>: <span class="token-keyword">0.15</span>}}</code></pre>
+  <p><code>ToolNode</code> looks up <code>tax_tool</code> by its name, executes <code>.invoke()</code>, and converts the output into a <code>ToolMessage</code> for the graph state.</p>
+</div>
+
+<div class="superpower-card">
+  <h3><span class="badge">4</span> Async, Callbacks, and Tracing</h3>
+  <p><code>StructuredTool</code> gives your function:</p>
+  <ul>
+    <li><code>.ainvoke()</code> for async workflows.</li>
+    <li>Automatic tracing in <strong>LangSmith</strong> (you can see tool inputs, outputs, execution time, and errors in the dashboard).</li>
+  </ul>
+</div>
+
+<h2>Summary</h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Scenario</th>
+      <th>What to use</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>You</strong> are calling the function in Python</td>
+      <td><code>calculate_tax(100000.0, 0.15)</code></td>
+      <td>Fast, direct Python execution.</td>
+    </tr>
+    <tr>
+      <td><strong>The AI Agent / LLM</strong> needs to call the function</td>
+      <td><code>tax_tool = StructuredTool.from_function(...)</code></td>
+      <td>Gives the LLM the description, JSON schema, validation, and LangGraph integration.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="note-footer">
+  <strong>Note:</strong> In line 226 of your script, <code>tax_tool.invoke(...)</code> is just a manual test to verify that the tool works before handing it over to the LLM!
+</div>
+
+</main>
+</body>
+</html>

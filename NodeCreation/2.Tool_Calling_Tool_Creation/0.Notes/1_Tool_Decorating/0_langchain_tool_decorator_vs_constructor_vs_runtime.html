@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool Decorator vs Constructor vs ToolRuntime</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d8dee4;
+    --card: #f6f8fa; --accent: #4a7bd0; --code-bg: #f6f8fa; --q-bg: #f0f4fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 36px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .question {
+    background: var(--q-bg); border-left: 4px solid var(--accent);
+    padding: 12px 16px; border-radius: 6px; margin-bottom: 24px;
+  }
+  .question strong { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+  pre {
+    background: var(--code-bg); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-size: .88rem; line-height: 1.5;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  :not(pre) > code { background: #eff1f3; border-radius: 5px; padding: .15em .4em; font-size: .88em; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 12px 0; }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  .callout { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  @media print { body { font-size: 12pt; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Tool Decorator vs Tool Constructor vs ToolRuntime</h1>
+<div class="meta">LangChain / LangGraph (v1.x) &middot; Saved 2 Nov 2026</div>
+
+<div class="question">
+  <strong>Question</strong>
+  What is the difference between tool decorator and tool constructor and tool runtime in the AgenticAI?
+</div>
+
+<p>These terms come from <strong>LangChain / LangGraph (v1.x)</strong>. They sit at different layers: two are ways to <strong>define</strong> a tool, and one is the <strong>context a tool receives when it runs</strong>.</p>
+
+<h2>1. <code>@tool</code> decorator: define a tool from a function</h2>
+<p>The shortest path. It wraps a plain Python function into a <code>BaseTool</code> (a <code>StructuredTool</code> underneath).</p>
+<ul>
+  <li><strong>Name</strong> comes from the function name.</li>
+  <li><strong>Description</strong> comes from the docstring.</li>
+  <li><strong>Args schema</strong> is inferred from the type hints, via an auto-generated Pydantic model.</li>
+</ul>
+<pre><code>from langchain.tools import tool
+
+@tool
+def get_pod_status(namespace: str, pod: str) -&gt; str:
+    """Return the status of a Kubernetes pod."""
+    return f"{pod} in {namespace}: Running"</code></pre>
+<p>You can override the name, description and schema (<code>@tool("custom_name", args_schema=MyModel)</code>). Use it for most tools: it is concise, and the schema stays in sync with the signature.</p>
+
+<h2>2. Tool constructor: define a tool explicitly</h2>
+<p>This means building the tool object yourself with <code>StructuredTool.from_function(...)</code>, <code>StructuredTool(...)</code>, or subclassing <code>BaseTool</code>.</p>
+<pre><code>from langchain_core.tools import StructuredTool
+from pydantic import BaseModel, Field
+
+class PodArgs(BaseModel):
+    namespace: str = Field(description="K8s namespace")
+    pod: str
+
+tool_obj = StructuredTool.from_function(
+    func=get_pod_status_sync,
+    coroutine=get_pod_status_async,   # separate sync and async paths
+    name="get_pod_status",
+    description="Return the status of a pod",
+    args_schema=PodArgs,
+    return_direct=False,
+    handle_tool_error=True,
+)</code></pre>
+<p>You get explicit control over:</p>
+<ul>
+  <li>Separate sync and async implementations.</li>
+  <li>Hand-written schemas and error handling.</li>
+  <li>Dynamic or programmatic tool creation, for example generating tools from an OpenAPI spec or MCP server list.</li>
+  <li>Subclassing <code>BaseTool</code> for stateful tools, such as ones that hold a client or connection pool.</li>
+</ul>
+<p>The result is the same kind of object the decorator produces. The difference is how much boilerplate you write and how much you control.</p>
+
+<h2>3. <code>ToolRuntime</code>: what the tool can access at execution time</h2>
+<p>This is not a way to define a tool. It is an <strong>injected parameter</strong> (<code>runtime: ToolRuntime</code>) that gives a running tool access to the agent's execution context. The model never sees it, so it is excluded from the tool's JSON schema.</p>
+<pre><code>from langchain.tools import tool, ToolRuntime
+
+@tool
+def get_user_cluster(runtime: ToolRuntime) -&gt; str:
+    """Look up the caller's default cluster."""
+    user_id = runtime.context.user_id                  # static run context (immutable)
+    prefs = runtime.store.get(("users",), user_id)     # long-term memory
+    runtime.stream_writer(f"Looking up {user_id}...")  # custom streaming
+    return prefs.value["cluster"]</code></pre>
+<p>It exposes:</p>
+<ul>
+  <li><code>state</code>: the current graph/agent state (short-term memory, messages), which tools can also update by returning a <code>Command</code>.</li>
+  <li><code>context</code>: immutable per-run config such as user ID, tenant, or credentials.</li>
+  <li><code>store</code>: long-term, cross-thread memory.</li>
+  <li><code>stream_writer</code>: emits custom events during execution.</li>
+  <li><code>config</code>: the run config.</li>
+  <li><code>tool_call_id</code>: needed when returning a <code>ToolMessage</code> or <code>Command</code>.</li>
+</ul>
+<p>It replaces the older <code>InjectedState</code> / <code>InjectedStore</code> annotations, bundling them into one parameter.</p>
+
+<h2>How they relate</h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th></th><th>Decorator</th><th>Constructor</th><th>ToolRuntime</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Layer</strong></td><td>Definition</td><td>Definition</td><td>Execution</td></tr>
+    <tr><td><strong>Question it answers</strong></td><td>"Make this function a tool, quickly"</td><td>"Build this tool with full control"</td><td>"What can this tool see or do while running?"</td></tr>
+    <tr><td><strong>Visible to the LLM</strong></td><td>Name, description, args</td><td>Name, description, args</td><td>No, hidden from the schema</td></tr>
+    <tr><td><strong>Used together?</strong></td><td>Yes, <code>@tool</code> + <code>runtime: ToolRuntime</code></td><td>Yes, your function can also take <code>runtime</code></td><td>n/a</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="callout">
+  <strong>Rule of thumb:</strong> default to <code>@tool</code>. Drop to the constructor or <code>BaseTool</code> when you need separate async or sync paths, dynamic generation, or custom lifecycle. Add <code>ToolRuntime</code> whenever the tool needs per-user context, memory, state updates or streaming. It works with either definition style.
+</div>
+
+<p style="color:var(--muted);font-size:.9rem">Note: these concepts are LangChain/LangGraph-specific. Other frameworks (OpenAI Agents SDK, CrewAI, Semantic Kernel, MCP) use different names for the same ideas.</p>
+
+</main>
+</body>
+</html>

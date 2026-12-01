@@ -1,0 +1,22 @@
+> deactivate
+> rm -rf .venv
+> uv venv --python 3.10
+> source .venv/bin/activate
+> python --version   # 3.10.x
+> uv pip install -r requirements.txt
+
+
+> python3 -m venv .venv
+> source .venv/bin/activate
+> pip install --upgrade pip
+> pip install -r requirements.txt
+
+> pip install python-dotenv
+> pip install -U langgraph
+> pip install ipython
+
+
+
+> pip show langgraph
+
+> pip install "urllib3<2"     waring fixed 

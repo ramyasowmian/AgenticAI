@@ -1,0 +1,83 @@
+==================================================
+LANGGRAPH SHORT NOTES
+==================================================
+
+
+Lanchain convert retriver into tool
+
+--------------------------------------------------
+1. LangGraph
+--------------------------------------------------
+Description:
+  - LangGraph means connectivity between the functions/edges, or orchestration
+    between multiple components.
+  - The data flowing between the nodes is called "state". The state is
+    maintained across the nodes (shared state).
+
+
+
+## Tool Eng keywords
+  - tool
+  - structured_tool
+  - bind_tool
+  - structured_output
+  - toolNode 
+  - routing 
+  - conditional routing
+  - tool engineering - approach is open ended - define tools + add instructions - tool
+  - suppervisior LLM  - limited nodes + structured outputs + more control
+  - ReAct
+     - Reasoning (LLM will thing)
+     - Action (LLM will call tool)
+          - Observe (LLM will observe the result of the tool call)
+
+
+Question
+ - determinstic way to call tool - ?
+ - what is the difference between tool engineering and  suppervisior LLM
+
+
+--------------------------------------------------
+2. Tool Creation vs Tool Calling
+--------------------------------------------------
+Description:
+  - Tool creation : defining a capability.
+  - Tool calling  : the model asking to use that capability at run time.
+
+
+--------------------------------------------------
+3. Tool Calling
+--------------------------------------------------
+Definition:
+  - Tool calling means an LLM can decide to use an external function/tool when
+    it needs information or wants to perform an action, instead of answering
+    only from its own knowledge.
+  - In short: tool calling is the ability of an LLM to select and invoke
+    external tools or functions to get information or perform actions beyond
+    its built-in knowledge.
+
+How it works:
+  - The LLM does not execute the function itself.
+  - The LLM decides which tool (function) to call and with what arguments.
+  - Your application executes the tool and returns the result to the LLM.
+
+Roles:
+  - LLM  = decision maker
+  - Tool = actual executor (the actual function)
+
+
+--------------------------------------------------
+4. Tool Creation
+--------------------------------------------------
+Description:
+  - Tools are created using the tool decorator.
+
+
+--------------------------------------------------
+5. Specification Driven Development (MD files of the AI)
+--------------------------------------------------
+Description:
+  - Specification driven development means adding instructions in an MD
+    (Markdown) file.
+
+

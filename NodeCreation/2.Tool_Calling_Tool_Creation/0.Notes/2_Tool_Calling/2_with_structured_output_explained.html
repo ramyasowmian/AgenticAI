@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>with_structured_output in LangChain</title>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:#fff;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:#fff;color:#000;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:24px 18px 56px}
+.q{background:#f6f6f6;border-left:4px solid #000;border-radius:6px;padding:14px 18px;margin-bottom:28px}
+.q small{display:block;color:#000;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem;margin-bottom:4px}
+.q p{margin:0;font-weight:600}
+h2{font-size:1.3rem;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid #000}
+code{background:#f1f1f1;border:1px solid #d0d0d0;border-radius:4px;padding:1px 5px;font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#000}
+pre{background:#f6f6f6;border:1px solid #d0d0d0;border-radius:8px;padding:14px 16px;overflow-x:auto;margin:12px 0}
+pre code{background:none;border:0;padding:0;font-size:.85rem;line-height:1.5;white-space:pre}
+li{margin:5px 0}
+.tw{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{border:1px solid #000;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f1f1f1}
+</style>
+</head>
+<body>
+<main>
+<div class="q"><small>Question</small><p>what is with_structuredc_out and what is the usage of it and How its functioning with LLM ?</p></div>
+
+<h2>What <code>with_structured_output</code> is</h2>
+<p><code>with_structured_output</code> makes a chat model return data that matches a schema you define, instead of free text. You pass a Pydantic class, a <code>TypedDict</code>, or a JSON schema, and it returns a new runnable that gives you a <strong>parsed Pydantic object or dict</strong>, not an <code>AIMessage</code>.</p>
+<p>The model still only generates text or tokens. LangChain handles the instructions to the provider and the parsing and validation of what comes back.</p>
+
+<h2>How it works under the hood</h2>
+<pre><code>llm.with_structured_output(Schema)
+        │
+        ▼
+RunnableSequence( llm.bind(&lt;schema config&gt;)  |  OutputParser )</code></pre>
+<ol>
+<li><strong>Schema conversion:</strong> your Pydantic class, <code>TypedDict</code> or JSON schema is turned into a JSON schema. Field names, types and <code>Field(description=...)</code> text all go to the model, so the descriptions work as prompts.</li>
+<li><strong>Provider mechanism:</strong> depending on the integration and the <code>method=</code> argument, one of these is used:
+<ul>
+<li><code>"function_calling"</code>: the schema is bound as a single tool and the model is forced to call it. This is the default for many providers, including Groq.</li>
+<li><code>"json_schema"</code>: native structured outputs where the provider enforces the schema during decoding (OpenAI and some others).</li>
+<li><code>"json_mode"</code>: the model is told to emit JSON, and you describe the shape in the prompt.</li>
+</ul></li>
+<li><strong>Model generates:</strong> the reply is JSON (tool-call arguments, or a JSON body).</li>
+<li><strong>Parser and validation:</strong> LangChain parses the JSON and validates it against your schema. With a Pydantic class you get an instance, and with a <code>TypedDict</code> or JSON schema you get a dict.</li>
+<li><strong>Return:</strong> you get the object directly from <code>.invoke()</code>.</li>
+</ol>
+
+<h2>Example</h2>
+<pre><code>from pydantic import BaseModel, Field
+from typing import Literal
+from langchain_groq import ChatGroq
+from Configuration import GROQ_API_KEY
+
+class Ticket(BaseModel):
+    """Classification of a support ticket."""
+    category: Literal["billing", "bug", "feature_request", "other"] = Field(
+        description="Best-fitting category"
+    )
+    priority: int = Field(ge=1, le=5, description="1 = low, 5 = urgent")
+    summary: str = Field(description="One-sentence summary")
+
+llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=GROQ_API_KEY)
+structured_llm = llm.with_structured_output(Ticket)
+
+result = structured_llm.invoke("App crashes every time I upload a PDF, please fix ASAP!")
+print(type(result))        # &lt;class 'Ticket'&gt;
+print(result.category)     # "bug"
+print(result.priority)     # 5</code></pre>
+
+<h2>Flow</h2>
+<pre><code>prompt ──► LLM (schema attached) ──► raw JSON ──► parser + validation ──► Ticket(...)</code></pre>
+
+<h2>Where it’s used</h2>
+<ul>
+<li><strong>Extraction:</strong> pull entities, dates and amounts out of emails, PDFs or chat logs.</li>
+<li><strong>Classification and routing:</strong> return a <code>Literal</code> label that decides which branch of a LangGraph graph runs next.</li>
+<li><strong>Agent planning:</strong> have the model output a typed plan or a list of steps.</li>
+<li><strong>Evaluation:</strong> LLM-as-judge returns a score plus reasoning in a fixed shape.</li>
+<li><strong>API integration:</strong> the output feeds straight into code, a database or another service without regex or string parsing.</li>
+</ul>
+
+<h2>Useful parameters</h2>
+<pre><code>llm.with_structured_output(
+    Ticket,
+    method="json_schema",   # "function_calling" | "json_mode" | "json_schema" (provider-dependent)
+    include_raw=True,       # returns {"raw": AIMessage, "parsed": Ticket|None, "parsing_error": ...}
+    strict=True,            # strict schema adherence where the provider supports it
+)</code></pre>
+<ul>
+<li><code>include_raw=True</code> is worth using in production. A parse failure then returns a <code>parsing_error</code> instead of raising, and you still have the raw message to log.</li>
+</ul>
+
+<h2>Comparison with <code>bind_tools</code></h2>
+<div class="tw"><table>
+<thead><tr><th></th><th><code>bind_tools</code></th><th><code>with_structured_output</code></th></tr></thead>
+<tbody>
+<tr><td>Purpose</td><td>Let the model request actions</td><td>Constrain the shape of the answer</td></tr>
+<tr><td>Returns</td><td><code>AIMessage</code> with <code>tool_calls</code></td><td>Pydantic object or dict</td></tr>
+<tr><td>Who acts next</td><td>You run the tool and loop back</td><td>Nothing, the result is final</td></tr>
+</tbody>
+</table></div>
+
+<h2>Gotchas</h2>
+<ul>
+<li><strong>Descriptions matter.</strong> The class docstring and each <code>Field(description=...)</code> are what the model sees. Vague descriptions give vague output.</li>
+<li><strong>Validation can still fail.</strong> Smaller models sometimes emit invalid JSON or wrong types, so use <code>include_raw=True</code>, add retries, or wrap the call in a fallback.</li>
+<li><strong>Keep schemas simple.</strong> Deeply nested or very large schemas reduce reliability. Prefer flat fields and <code>Literal</code> or <code>Enum</code> for closed sets.</li>
+<li><strong>Constraints may not be enforced by the provider.</strong> <code>ge</code>/<code>le</code> and similar are checked by Pydantic after generation, not during decoding, so an out-of-range value raises a validation error.</li>
+<li><strong>Model support varies.</strong> It needs tool calling or JSON mode support. Check that your Groq or Gemini model supports the method you choose.</li>
+<li><strong>No tools alongside it.</strong> Both features use tool calling internally, so combine them carefully. Use <code>bind_tools</code> for the agent loop and a final structured call for the answer, or make the schema one of the tools.</li>
+<li><strong>Assign the result.</strong> It returns a new runnable, and the original <code>llm</code> stays unchanged.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bind_tools in LangChain</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --card: #f6f8fa;
+  --code-bg: #f6f8fa;
+  --border: #d0d7de;
+  --accent: #b4540a;
+  --q-bg: #fff8e8;
+  --warn-accent: #d4a72c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+.q {
+  background: var(--q-bg);
+  border: 1px solid #fae1c3;
+  border-left: 5px solid var(--accent);
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin-bottom: 28px;
+}
+.q small {
+  display: block;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: .75rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.q p { margin: 0; font-weight: 600; font-size: 1.05rem; }
+h2 {
+  font-size: 1.3rem;
+  margin: 36px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  color: #1f2328;
+}
+p, li { max-width: 100%; }
+code {
+  background: #eff1f3;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font: .88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: 12px 0 16px;
+}
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: .86rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+li { margin: 6px 0; }
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+.token-comment { color: #6e7781; font-style: italic; }
+.token-string { color: #0a3069; }
+.token-keyword { color: #cf222e; font-weight: 600; }
+.gotcha-list { margin: 16px 0; }
+.gotcha-item {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--warn-accent);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.gotcha-item strong {
+  color: #1f2328;
+}
+</style>
+</head>
+<body>
+<main>
+<div class="q"><small>Question</small><p>what is bind_tool and what is the usage of it and How its functioning with LLM ?</p></div>
+
+<h2>What <code>bind_tools</code> is</h2>
+<p><code>bind_tools</code> tells a chat model which tools exist. It takes your tool definitions (name, description, argument schema), converts them into the provider’s native function-calling format, and attaches them to every request the model receives. It returns a new runnable, <code>RunnableBinding</code>, which is your model with those tools pre-configured.</p>
+<p>It does <strong>not</strong> run any tools. The LLM never executes code. It can only emit a structured request saying “call tool X with these arguments.”</p>
+
+<h2>How it works under the hood</h2>
+<pre><code>llm.bind_tools([tool])
+        │
+        ▼
+RunnableBinding(llm, kwargs={"tools": [&lt;provider-format schema&gt;]})</code></pre>
+<ol>
+<li><strong>Schema extraction:</strong> LangChain reads the tool’s name, docstring (becomes the description) and type hints or Pydantic args (become the JSON schema).</li>
+<li><strong>Provider translation:</strong> the schema is converted to the provider’s format, e.g. OpenAI-style <code>tools=[{"type":"function","function":{...}}]</code> for Groq, or <code>function_declarations</code> for Gemini.</li>
+<li><strong>Every <code>.invoke()</code></strong> sends the messages plus that tool list to the API.</li>
+<li><strong>The model decides</strong> whether to answer in text or return one or more <code>tool_calls</code>, based on the prompt and the descriptions you wrote.</li>
+<li><strong>You (or an agent loop) execute</strong> the tool and send the result back as a <code>ToolMessage</code>.</li>
+<li><strong>The model is called again</strong> with the tool result and produces the final answer.</li>
+</ol>
+
+<h2>The full loop</h2>
+<pre><code>from langchain_core.tools import tool
+from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_groq import ChatGroq
+from Configuration import GROQ_API_KEY
+
+@tool
+def get_order_status(order_id: str) -&gt; str:
+    """Return the status of an order given its order ID."""
+    return f"Order {order_id} is shipped"
+
+llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=GROQ_API_KEY)
+tools = [get_order_status]
+llm_with_tools = llm.bind_tools(tools)
+
+messages = [HumanMessage("Where is order 4521?")]
+
+# Turn 1: the model requests a tool call
+ai_msg = llm_with_tools.invoke(messages)
+messages.append(ai_msg)
+print(ai_msg.tool_calls)
+# [{'name': 'get_order_status', 'args': {'order_id': '4521'}, 'id': 'call_abc'}]
+
+# Your code executes the tool
+tool_map = {t.name: t for t in tools}
+for call in ai_msg.tool_calls:
+    result = tool_map[call["name"]].invoke(call["args"])
+    messages.append(ToolMessage(content=result, tool_call_id=call["id"]))
+
+# Turn 2: the model sees the result and answers
+final = llm_with_tools.invoke(messages)
+print(final.content)   # "Your order 4521 has been shipped."</code></pre>
+<p>Note that <code>tool_call_id</code> must match, because that is how the model pairs each result with its request.</p>
+
+<h2>Message flow</h2>
+<pre><code>Human ──► LLM(+tools) ──► AIMessage(tool_calls=[...])
+                               │
+                      your code / ToolNode runs the tool
+                               │
+                    ToolMessage(result, tool_call_id)
+                               │
+          Human + AIMessage + ToolMessage ──► LLM ──► final AIMessage</code></pre>
+
+<h2>Where it’s used</h2>
+<ul>
+<li><strong>Agents:</strong> <code>create_react_agent</code> (LangGraph) and <code>AgentExecutor</code> call <code>bind_tools</code> internally and run the loop for you.</li>
+<li><strong>LangGraph graphs:</strong> a model node with bound tools, a <code>ToolNode</code> that executes calls, and a conditional edge that loops until there are no more <code>tool_calls</code>.</li>
+<li><strong>Search and RAG:</strong> Tavily web search, vector-store retrievers wrapped as tools.</li>
+<li><strong>API or DB access:</strong> order lookup, SQL queries, internal services.</li>
+</ul>
+
+<h2>Useful parameters</h2>
+<div class="code-header"><span>python</span></div>
+<pre><code>llm.bind_tools(
+    tools,
+    tool_choice=<span class="token-string">"auto"</span>,      <span class="token-comment"># "auto" | "required" | "&lt;tool_name&gt;" | "none" (support varies by provider)</span>
+    parallel_tool_calls=<span class="token-keyword">False</span>,  <span class="token-comment"># provider-dependent</span>
+)</code></pre>
+<ul>
+<li><code>tool_choice="required"</code> or a specific tool name forces a call, which is useful for routing.</li>
+<li>Models may return multiple <code>tool_calls</code> in one response, so always iterate.</li>
+</ul>
+
+<h2>Gotchas</h2>
+<div class="gotcha-list">
+  <div class="gotcha-item">
+    <strong>Descriptions matter.</strong> The docstring is the only thing the model sees to decide when to use a tool. Write it like a prompt.
+  </div>
+  <div class="gotcha-item">
+    <strong>Model support varies.</strong> Smaller or older models may skip tools, hallucinate arguments, or emit malformed calls. Validate arguments and handle exceptions.
+  </div>
+  <div class="gotcha-item">
+    <strong>Statelessness.</strong> The model has no memory of the tool result unless you append the <code>AIMessage</code> and <code>ToolMessage</code> to the history.
+  </div>
+  <div class="gotcha-item">
+    <strong>Bind once, reuse.</strong> <code>bind_tools</code> returns a new object, so assign it. The original <code>llm</code> stays unbound.
+  </div>
+  <div class="gotcha-item">
+    <strong>Security.</strong> Treat model-generated arguments as untrusted input. Validate them, scope permissions, and don’t expose destructive tools without a confirmation step.
+  </div>
+</div>
+
+</main>
+</body>
+</html>

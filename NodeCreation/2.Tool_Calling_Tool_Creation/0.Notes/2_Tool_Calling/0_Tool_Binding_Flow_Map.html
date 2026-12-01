@@ -1,0 +1,466 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Tool Binding Flow Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column on a fixed dark ground. Diagrams sit in recessed mono panels, and OpenAI and Anthropic keep one hue each wherever they appear. Single look by design, so colors never change with the device theme. */
+:root {
+  --bg: #0d1520;
+  --sunken: #0a111a;
+  --panel: #142133;
+  --panel-2: #1b2b41;
+  --line: #2b3d55;
+  --line-strong: #4a627f;
+  --fg: #e7eef6;
+  --fg-dim: #9db0c6;
+  --accent: #7db4ff;
+  --openai: #52d6a8;
+  --anthropic: #f2ac6b;
+  --accent-line: rgba(125, 180, 255, 0.5);
+  --openai-line: rgba(82, 214, 168, 0.5);
+  --anthropic-line: rgba(242, 172, 107, 0.5);
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/1.6 var(--sans);
+  padding-block: 28px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 920px; margin: 0 auto; min-width: 0; }
+
+/* header */
+header { display: grid; gap: 18px; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-dim); }
+h1 { margin: 0; font: 600 clamp(28px, 6vw, 42px)/1.12 var(--sans); letter-spacing: -0.02em; text-wrap: balance; }
+.sub { margin: 0; color: var(--fg-dim); font-size: 17px; max-width: 62ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font: 400 13px var(--mono); color: var(--fg-dim); max-width: none; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+.dot.oa { background: var(--openai); }
+.dot.an { background: var(--anthropic); }
+.dot.gr { background: var(--accent); }
+
+.qa { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+.qa .label { font: 500 12px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.qa p { margin: 0; max-width: 68ch; }
+.flowline { margin: 0; padding: 14px 18px; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 6px; font-weight: 700; font-size: 18px; line-height: 1.5; color: var(--accent); max-width: none; }
+.flowline .step { color: var(--fg); }
+.note { margin: 0; color: var(--fg-dim); font-size: 14px; max-width: none; }
+
+nav.jump { display: flex; flex-wrap: wrap; gap: 8px; }
+nav.jump a {
+  display: inline-flex; gap: 8px; align-items: baseline;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel); color: var(--fg); text-decoration: none; font-size: 14px;
+}
+nav.jump a b { font: 500 12px var(--mono); color: var(--accent); }
+nav.jump a:hover { border-color: var(--line-strong); background: var(--panel-2); }
+a:focus-visible, pre:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* sections */
+section { display: grid; gap: 16px; margin-top: 48px; scroll-margin-top: 20px; min-width: 0; }
+h2 { margin: 0; display: flex; gap: 12px; align-items: baseline; font: 600 22px/1.3 var(--sans); letter-spacing: -0.01em; text-wrap: balance; }
+h2 .n { flex: none; min-width: 1.6em; font: 500 13px var(--mono); color: var(--accent); }
+h2 .t { min-width: 0; }
+p { margin: 0; max-width: 68ch; }
+strong { font-weight: 600; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 68ch; }
+li::marker { color: var(--fg-dim); }
+
+code {
+  font: 500 0.86em var(--mono);
+  background: var(--panel-2); color: #cfe3ff;
+  padding: 0.12em 0.38em; border-radius: 3px; overflow-wrap: anywhere;
+}
+pre {
+  margin: 0; font: 400 13px/1.6 var(--mono); color: var(--fg);
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 6px;
+  padding: 14px 16px; overflow-x: auto; tab-size: 2;
+}
+pre code { font: inherit; background: none; padding: 0; color: inherit; border-radius: 0; overflow-wrap: normal; }
+.k { color: #8fbaff; }
+.s { color: #9fe0c0; }
+.c { color: #7a8da3; font-style: italic; }
+.f { color: #f0c27f; }
+
+/* side-by-side provider panes */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.pane { min-width: 0; background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.pane .cap { padding: 9px 16px; border-bottom: 1px solid var(--line); font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.pane pre { border: 0; border-radius: 0; background: transparent; }
+.pane.oa { border-color: var(--openai-line); }
+.pane.oa .cap { color: var(--openai); border-color: var(--openai-line); }
+.pane.an { border-color: var(--anthropic-line); }
+.pane.an .cap { color: var(--anthropic); border-color: var(--anthropic-line); }
+
+/* layer map */
+.stack { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: stretch; }
+.layer { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.layer.full { grid-column: 1 / -1; }
+.layer .tag { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; margin-bottom: 6px; font: 600 13px/1.4 var(--mono); overflow-wrap: anywhere; }
+.layer .tag small { font: 400 12px var(--mono); color: var(--fg-dim); }
+.layer p { margin: 0; max-width: none; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.layer p.dim { color: var(--fg-dim); }
+.layer.gr { border-color: var(--accent-line); }
+.layer.gr .tag { color: var(--accent); }
+.layer.oa { border-color: var(--openai-line); }
+.layer.oa .tag { color: var(--openai); }
+.layer.an { border-color: var(--anthropic-line); }
+.layer.an .tag { color: var(--anthropic); }
+.layer.api { background: transparent; border-style: dashed; text-align: center; }
+.layer.api .tag { justify-content: center; margin: 0; }
+.link { position: relative; height: 32px; }
+.link.full { grid-column: 1 / -1; }
+.link::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 7px; width: 1px; background: var(--line-strong); }
+.link::after { content: ""; position: absolute; left: calc(50% - 4px); bottom: 0; border: 4px solid transparent; border-top: 7px solid var(--line-strong); border-bottom: 0; }
+.link span { position: absolute; left: calc(50% + 12px); top: 50%; transform: translateY(-50%); font: 400 12px var(--mono); color: var(--fg-dim); white-space: nowrap; }
+
+/* table */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 14.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+thead th { background: var(--panel); font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-dim); }
+thead th.oa { color: var(--openai); }
+thead th.an { color: var(--anthropic); }
+tbody th { font-weight: 500; color: var(--fg-dim); width: 24%; }
+
+/* step trace */
+ol.trace { list-style: none; counter-reset: step; margin: 0; padding: 0; border-top: 1px solid var(--line); max-width: none; }
+ol.trace li { counter-increment: step; display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ol.trace li::before { content: counter(step); padding-top: 3px; font: 500 12px var(--mono); color: var(--accent); }
+
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--fg-dim); font-size: 13px; }
+
+@media (max-width: 480px) {
+  .layer { padding: 10px; }
+  h2 { font-size: 20px; }
+  pre { padding: 12px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OpenAI SDK · Anthropic SDK · LangChain · LangGraph</div>
+    <h1>Complete flow map: <code>bind_tools</code> and structured output</h1>
+    <p class="sub">How the OpenAI SDK and the Anthropic SDK work with <code>bind_tools</code> and structured output inside LangChain and LangGraph.</p>
+    <p class="legend"><span><i class="dot oa"></i>OpenAI path</span><span><i class="dot an"></i>Anthropic path</span><span><i class="dot gr"></i>LangChain / LangGraph</span></p>
+    <div class="qa">
+      <div class="label">Question</div>
+      <p>How OpenAI SDK, Anthropic SDK working with bind tool, structure output along with LangChain, LangGraph. Provide the complete flow map.</p>
+    </div>
+    <p class="flowline">LangChain loads a chosen model, then calls <span class="step">bind_tools</span>, and then <span class="step">with_structured_output</span>.</p>
+    <p class="note">Written from memory. Verify import paths and flags against your installed versions.</p>
+    <nav class="jump" aria-label="Sections">
+      <a href="#layers"><b>1</b>Layer map</a>
+      <a href="#build"><b>2</b>Build time</a>
+      <a href="#request"><b>3</b>Request</a>
+      <a href="#response"><b>4</b>Response</a>
+      <a href="#loop"><b>5</b>Tool loop</a>
+      <a href="#structured"><b>6</b>Structured output</a>
+      <a href="#trace"><b>7</b>Trace</a>
+      <a href="#compare"><b>8</b>Side by side</a>
+      <a href="#guards"><b>9</b>Guards</a>
+      <a href="#skeleton"><b>10</b>Skeleton</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="layers">
+      <h2><span class="n">1</span><span class="t">Layer map: who owns what</span></h2>
+      <div class="stack">
+        <div class="layer gr full">
+          <div class="tag">LangGraph <small>orchestration</small></div>
+          <p>StateGraph · State + reducers · nodes · conditional edges</p>
+          <p>ToolNode · tools_condition · checkpointer · interrupt · streaming</p>
+        </div>
+        <div class="link full"><span>node calls a Runnable</span></div>
+        <div class="layer gr full">
+          <div class="tag">LangChain Core <small>normalization</small></div>
+          <p>BaseChatModel · bind_tools · with_structured_output</p>
+          <p>HumanMessage / AIMessage / ToolMessage · AIMessage.tool_calls</p>
+          <p>@tool / BaseTool / Pydantic → JSON Schema · output parsers</p>
+        </div>
+
+        <div class="link"></div><div class="link"></div>
+        <div class="layer oa">
+          <div class="tag">langchain-openai</div>
+          <p>ChatOpenAI</p>
+          <p class="dim">(schema/message adapt)</p>
+        </div>
+        <div class="layer an">
+          <div class="tag">langchain-anthropic</div>
+          <p>ChatAnthropic</p>
+          <p class="dim">(schema/message adapt)</p>
+        </div>
+
+        <div class="link"></div><div class="link"></div>
+        <div class="layer oa">
+          <div class="tag">OpenAI SDK</div>
+          <p>chat.completions / responses</p>
+          <p class="dim">HTTP + retries + types</p>
+        </div>
+        <div class="layer an">
+          <div class="tag">Anthropic SDK</div>
+          <p>messages.create</p>
+          <p class="dim">HTTP + retries + types</p>
+        </div>
+
+        <div class="link"></div><div class="link"></div>
+        <div class="layer oa api"><div class="tag">OpenAI API</div></div>
+        <div class="layer an api"><div class="tag">Anthropic API</div></div>
+      </div>
+      <p><strong>Rule of thumb:</strong> the provider SDK moves bytes, the LangChain adapter translates, LangChain Core defines the contract, and LangGraph decides control flow.</p>
+    </section>
+
+    <section id="build">
+      <h2><span class="n">2</span><span class="t">Phase A: build time (<code>bind_tools</code> and <code>with_structured_output</code>)</span></h2>
+<pre tabindex="0">@tool fn / Pydantic class / dict
+        │
+        ▼
+convert_to_openai_tool()   → canonical {name, description, parameters(JSON Schema)}
+        │
+        ├── ChatOpenAI adapter    → {"type":"function","function":{name,description,parameters,strict?}}
+        └── ChatAnthropic adapter → {"name","description","input_schema"}
+        │
+        ▼
+llm.bind_tools(tools, tool_choice=..., parallel_tool_calls=...)
+        │
+        ▼
+RunnableBinding(bound=llm, kwargs={tools:[...], tool_choice:...})
+   ↳ no network call, no execution; only stored default kwargs</pre>
+<pre tabindex="0">llm.with_structured_output(Schema, method=..., include_raw=...)
+        │
+        ├─ method="function_calling" → bind_tools([Schema], tool_choice=Schema)
+        │                              | PydanticToolsParser
+        ├─ method="json_schema"      → bind(response_format=&lt;schema&gt;)
+        │                              | PydanticOutputParser
+        └─ method="json_mode"        → bind(JSON mode) | JsonOutputParser
+        ▼
+RunnableSequence( bound_llm | parser )</pre>
+    </section>
+
+    <section id="request">
+      <h2><span class="n">3</span><span class="t">Phase B: request translation (one <code>invoke</code>)</span></h2>
+<pre tabindex="0">state["messages"]  (LangChain messages)
+        │
+        ▼  _convert_messages</pre>
+      <div class="pair">
+        <div class="pane oa">
+          <div class="cap">OpenAI payload</div>
+<pre tabindex="0">messages:[
+ {role:system}
+ {role:user}
+ {role:assistant,
+   tool_calls:[{id,type,
+     function:{name,args:str}}]}
+ {role:tool, tool_call_id,
+   content}
+]
+tools:[...]
+tool_choice
+response_format (struct out)</pre>
+        </div>
+        <div class="pane an">
+          <div class="cap">Anthropic payload</div>
+<pre tabindex="0">system: "..."   (hoisted out)
+messages:[
+ {role:user, content:[text]}
+ {role:assistant, content:[
+    text, {type:tool_use,id,name,
+           input:{dict}}]}
+ {role:user, content:[
+    {type:tool_result,tool_use_id,..}]}
+]
+tools:[...]
+tool_choice
+max_tokens (required)</pre>
+        </div>
+      </div>
+      <p><strong>Key difference:</strong> a <code>ToolMessage</code> becomes a <code>role:"tool"</code> message on OpenAI, but a <code>tool_result</code> block inside a <strong>user</strong> message on Anthropic. The adapter handles this, and consecutive tool results are merged into one user turn.</p>
+    </section>
+
+    <section id="response">
+      <h2><span class="n">4</span><span class="t">Phase C: response normalization</span></h2>
+      <div class="pair">
+        <div class="pane oa">
+          <div class="cap">OpenAI response</div>
+<pre tabindex="0">choices[0].message
+  .content
+  .tool_calls[{id,function:{name,args:str}}]
+        │ json.loads(args)
+        ▼</pre>
+        </div>
+        <div class="pane an">
+          <div class="cap">Anthropic response</div>
+<pre tabindex="0">content:[ {type:text},
+          {type:tool_use,id,name,input:dict} ]
+stop_reason: "tool_use" | "end_turn"
+        │ input already a dict
+        ▼</pre>
+        </div>
+      </div>
+<pre tabindex="0">both paths ──► AIMessage(content=..., tool_calls=[{name,args,id}],
+                         invalid_tool_calls=[...], usage_metadata=...)</pre>
+      <p>Malformed OpenAI argument JSON goes to <code>invalid_tool_calls</code>, not <code>tool_calls</code>. Anthropic returns parsed dicts, so it rarely produces invalid calls.</p>
+    </section>
+
+    <section id="loop">
+      <h2><span class="n">5</span><span class="t">Phase D: LangGraph tool loop (the core flow)</span></h2>
+<pre tabindex="0">                 ┌───────────────────────────────────────────┐
+                 │ State.messages (add_messages reducer)     │
+                 └───────────────────────────────────────────┘
+START ─► [agent node]
+          llm_with_tools.invoke(messages)
+                │ returns AIMessage
+                ▼
+        tools_condition(state)
+        inspects messages[-1].tool_calls
+          │                          │
+   tool_calls non-empty         tool_calls empty
+          │                          │
+          ▼                          ▼
+   [tools node: ToolNode]      [finalize node]
+    for each tool_call (parallel):        llm.with_structured_output(Schema)
+      lookup tool by name                         │
+      validate args vs schema                     ▼
+      run tool.invoke(args)                  state.final = Schema instance
+      → ToolMessage(content,                       │
+          tool_call_id=id)                         ▼
+      (errors → ToolMessage with error)           END
+          │
+          └──► append to messages ──► back to [agent node]</pre>
+      <p>Two LangGraph controls sit around this loop:</p>
+      <ul>
+        <li><code>recursion_limit</code> bounds the number of supersteps.</li>
+        <li><code>interrupt_before=["tools"]</code> with a checkpointer gives human approval before side effects.</li>
+      </ul>
+    </section>
+
+    <section id="structured">
+      <h2><span class="n">6</span><span class="t">Phase E: structured output flow, per SDK</span></h2>
+<pre tabindex="0">with_structured_output(Schema)
+        │
+        ▼ splits by provider</pre>
+      <div class="pair">
+        <div class="pane oa">
+          <div class="cap">ChatOpenAI</div>
+<pre tabindex="0">default: json_schema
+response_format={type:json_schema,
+  json_schema:{schema,strict:true}}
+        │ constrained decoding
+        ▼
+message.content = JSON text
+        │ parse
+        ▼</pre>
+        </div>
+        <div class="pane an">
+          <div class="cap">ChatAnthropic</div>
+<pre tabindex="0">default: forced tool
+tools=[Schema as tool]
+tool_choice={type:tool,name:Schema}
+        │ model emits tool_use
+        ▼
+content[tool_use].input = dict
+        │ validate
+        ▼</pre>
+        </div>
+      </div>
+<pre tabindex="0">both paths ──► Pydantic Schema instance
+               (include_raw=True → {raw, parsed, parsing_error})</pre>
+      <ul>
+        <li><strong>OpenAI:</strong> native strict schema enforcement. <code>function_calling</code> is the portable fallback. Strict mode needs all fields required and <code>additionalProperties:false</code>.</li>
+        <li><strong>Anthropic:</strong> historically forced tool use. Newer native structured outputs may be exposed in recent <code>langchain-anthropic</code>, so check your version.</li>
+        <li><strong>Extended thinking caveat (Anthropic):</strong> forced <code>tool_choice</code> isn&rsquo;t allowed, so use native schema output or a prompt-plus-parse approach.</li>
+      </ul>
+    </section>
+
+    <section id="trace">
+      <h2><span class="n">7</span><span class="t">End-to-end trace: &ldquo;What&rsquo;s the weather in Chennai? Return a typed report.&rdquo;</span></h2>
+      <ol class="trace" role="list">
+        <li><span>User msg → <code>graph.invoke({"messages":[Human]})</code></span></li>
+        <li><span>agent node → <code>ChatX.invoke(messages)</code> with tools bound</span></li>
+        <li><span>Adapter → provider payload (Section 3)</span></li>
+        <li><span>Provider SDK → HTTPS → model</span></li>
+        <li><span>Model returns tool call <code>get_weather({city:"Chennai"})</code></span></li>
+        <li><span>Adapter → <code>AIMessage.tool_calls=[{name,args,id}]</code></span></li>
+        <li><span><code>tools_condition</code> → <code>"tools"</code></span></li>
+        <li><span>ToolNode runs <code>get_weather</code> → <code>ToolMessage(tool_call_id=id)</code></span></li>
+        <li><span>Edge tools → agent; messages now <code>[Human, AI(tool_calls), Tool]</code></span></li>
+        <li><span>Adapter re-translates history (OpenAI: <code>role=tool</code> / Anthropic: <code>tool_result</code> block)</span></li>
+        <li><span>Model returns final text (no <code>tool_calls</code>)</span></li>
+        <li><span><code>tools_condition</code> → <code>"finalize"</code></span></li>
+        <li><span>finalize node → <code>with_structured_output(WeatherReport).invoke(messages)</code><br>OpenAI: <code>json_schema</code> response_format | Anthropic: forced tool</span></li>
+        <li><span>Parser → WeatherReport instance → <code>state["final"]</code></span></li>
+        <li><span>Checkpointer saves state → END</span></li>
+      </ol>
+    </section>
+
+    <section id="compare">
+      <h2><span class="n">8</span><span class="t">Side-by-side summary</span></h2>
+      <div class="scroll" tabindex="0">
+        <table>
+          <thead>
+            <tr><th>Concern</th><th class="oa">OpenAI path</th><th class="an">Anthropic path</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Tool schema key</th><td><code>function.parameters</code></td><td><code>input_schema</code></td></tr>
+            <tr><th scope="row">Strict tool args</th><td><code>strict=True</code></td><td>Not equivalent; validate in <code>ToolNode</code></td></tr>
+            <tr><th scope="row">Force tool</th><td><code>tool_choice</code> function or <code>"required"</code></td><td><code>tool_choice</code> <code>{type:tool,name}</code> or <code>any</code></td></tr>
+            <tr><th scope="row">Tool call args</th><td>JSON string, parsed by LangChain</td><td>Already a dict</td></tr>
+            <tr><th scope="row">Tool result role</th><td><code>tool</code> message</td><td><code>tool_result</code> block in user message</td></tr>
+            <tr><th scope="row">System prompt</th><td><code>system</code> message</td><td>Top-level <code>system</code> param</td></tr>
+            <tr><th scope="row">Structured output default</th><td><code>json_schema</code> (native)</td><td>Forced tool (native option in newer versions)</td></tr>
+            <tr><th scope="row">Parallel control</th><td><code>parallel_tool_calls</code></td><td><code>disable_parallel_tool_use</code></td></tr>
+            <tr><th scope="row">Stop signal</th><td><code>finish_reason="tool_calls"</code></td><td><code>stop_reason="tool_use"</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="guards">
+      <h2><span class="n">9</span><span class="t">Where to place guards in the graph</span></h2>
+<pre tabindex="0">agent ──► [validate AIMessage]──┬─ invalid_tool_calls → repair node → agent (bounded retries)
+                                └─ ok → tools_condition
+tools ──► ToolNode(handle_tool_errors=True) → error returned to model, not raised
+finalize ──► include_raw=True → parsing_error? → retry/repair edge → fallback
+history  ──► trim in whole (tool_call, tool_result) pairs (Anthropic rejects orphans)</pre>
+    </section>
+
+    <section id="skeleton">
+      <h2><span class="n">10</span><span class="t">Portable skeleton</span></h2>
+<pre tabindex="0"><code><span class="k">from</span> langchain.chat_models <span class="k">import</span> init_chat_model
+<span class="k">from</span> langgraph.graph <span class="k">import</span> StateGraph, START, END
+<span class="k">from</span> langgraph.prebuilt <span class="k">import</span> ToolNode, tools_condition
+
+llm = init_chat_model(<span class="s">"openai:gpt-4.1"</span>)        <span class="c"># swap: "anthropic:claude-sonnet-5-5"</span>
+agent_llm = llm.bind_tools(tools)
+final_llm = llm.with_structured_output(Report, include_raw=<span class="k">True</span>)
+
+<span class="k">def</span> <span class="f">agent</span>(s):    <span class="k">return</span> {<span class="s">"messages"</span>: [agent_llm.invoke(s[<span class="s">"messages"</span>])]}
+<span class="k">def</span> <span class="f">finalize</span>(s):
+    out = final_llm.invoke(s[<span class="s">"messages"</span>])
+    <span class="k">return</span> {<span class="s">"final"</span>: out[<span class="s">"parsed"</span>], <span class="s">"parse_error"</span>: out[<span class="s">"parsing_error"</span>]}
+
+g = StateGraph(State)
+g.add_node(<span class="s">"agent"</span>, agent); g.add_node(<span class="s">"tools"</span>, ToolNode(tools)); g.add_node(<span class="s">"finalize"</span>, finalize)
+g.add_edge(START, <span class="s">"agent"</span>)
+g.add_conditional_edges(<span class="s">"agent"</span>, tools_condition, {<span class="s">"tools"</span>: <span class="s">"tools"</span>, END: <span class="s">"finalize"</span>})
+g.add_edge(<span class="s">"tools"</span>, <span class="s">"agent"</span>); g.add_edge(<span class="s">"finalize"</span>, END)
+app = g.compile(checkpointer=checkpointer)</code></pre>
+      <p>Only the <code>init_chat_model</code> string changes between providers. Every node, edge, and reducer stays identical.</p>
+    </section>
+  </main>
+
+  <footer>Reference page built from a chat. Colors are fixed, so it reads the same on any device.</footer>
+</div>
+
+</body></html>
