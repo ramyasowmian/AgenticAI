@@ -7,7 +7,9 @@ import json
 from typing import TypedDict, Literal
 from pydantic import BaseModel, Field
 
-# API keys 
+# -----------------------------------------------------------------------------
+# 1. API Key Configuration
+# -----------------------------------------------------------------------------
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -25,14 +27,19 @@ from langchain_tavily import TavilySearch
 from langgraph.graph import (StateGraph, START, END)
 
 
-# LLM creation
+# -----------------------------------------------------------------------------
+# 2. Model Initialization
+# -----------------------------------------------------------------------------
 llm = ChatGroq(
     model = "openai/gpt-oss-20b",
     temperature = 0.6,
     reasoning_format = "hidden"
 )
 
-# documents loaded from local
+# -----------------------------------------------------------------------------
+# 3. RAG Vector Store & Retriever Setup
+# -----------------------------------------------------------------------------
+# Load documents from local text file
 data_Path = Path("/Users/ramyasowmian/Documents/Antigravity/LangGraph/data.txt")
 load_Data = TextLoader(
     str(data_Path), 
@@ -40,19 +47,20 @@ load_Data = TextLoader(
 )
 docs = load_Data.load()
 
-# documents chunk creation
+# Split documents into overlapping chunks
 txt_spiltter = RecursiveCharacterTextSplitter(
     chunk_size = 100, 
     chunk_overlap = 20
 )
 new_docs = txt_spiltter.split_documents(docs)
 
-# embedding creation
+# Create embedding model
 embeddings = HuggingFaceEmbeddings(model_name = "BAAI/bge-small-en-v1.5")
 
 # Just for validation purpose of the embeddings initalized using the print stat
 embedding_vector = embeddings.embed_query("Hello world") 
 
+# Store document chunks in Chroma and expose a top-k retriever
 vector_store = Chroma(
     collection_name = "usa_economy",
     embedding_function = embeddings
@@ -61,7 +69,9 @@ vector_store.add_documents(documents = new_docs)
 retriever = vector_store.as_retriever(search_kwargs = {"k" : 3})
 test_docs = retriever.invoke("What is GDP of USA")
 
-# web search
+# -----------------------------------------------------------------------------
+# 4. Web Search Tool Initialization
+# -----------------------------------------------------------------------------
 web_search = TavilySearch(
     max_results = 5,
     search_depth = "advanced",
@@ -69,12 +79,15 @@ web_search = TavilySearch(
 )
 web_search_result = web_search.invoke({"query": "what is the latest news in AI"})
 
-# route descision
+# -----------------------------------------------------------------------------
+# 5. Pydantic Schemas & Structured Output Models
+# -----------------------------------------------------------------------------
 class RouteDecision(BaseModel):
+    """Structured supervisor routing decision across RAG, LLM, or WEB."""
     route: Literal["RAG", "LLM", "WEB"] = Field(description="Node that should handle the user query")
     reasoning: str = Field(description="Reasona for selecting this node")
 
-# supvisor model creation
+# Supervisor model configured with structured JSON output
 supervisor_model = llm.with_structured_output(
     schema = RouteDecision.model_json_schema(),
     method = "json_schema"
@@ -82,12 +95,13 @@ supervisor_model = llm.with_structured_output(
 supervisor_result = supervisor_model.invoke("Can you tell me the USA current GDP?")
 print("supervisor_result ", supervisor_result)
 
-# validate the result 
 class ValidationResult(BaseModel):
+    """Structured quality-control verdict returned by the validator model."""
     passed: bool = Field(description="True if the generated answer passes validation")
     score: int = Field(description="Quality score from 0 to 10")
     feedback: str = Field(description="Reason for validation result")
 
+# Validator model configured with structured JSON output
 validation_model = llm.with_structured_output(
     schema = ValidationResult.model_json_schema(), 
     method = "json_schema"
@@ -95,7 +109,11 @@ validation_model = llm.with_structured_output(
 
 MAX_ATTEMPTS = 3                  # <-- new line (line 88)
 
+# -----------------------------------------------------------------------------
+# 6. LangGraph State Definition
+# -----------------------------------------------------------------------------
 class AgentState(TypedDict, total=False):
+    """Shared state passed across supervisor, worker, and validator nodes."""
     question: str                # Original user query
     route: str                   # Supervisor decision
     route_reasoning: str         # Supervisor reasoning
@@ -108,9 +126,12 @@ class AgentState(TypedDict, total=False):
     used_routes: list[str]       # Keep track of previously used routes
     final_answer: str            # Answer shown to user only after validation
 
-# supervisor node creation
+# -----------------------------------------------------------------------------
+# 7. Graph Nodes & Conditional Routers
+# -----------------------------------------------------------------------------
 # For good result need to add the good supervisor_prompt  
 def supervisor_node(state: AgentState):
+    """Decide whether to route the question to RAG, WEB, or LLM."""
     question = state["question"]
     previous_feedback = state.get("validation_feedback","")
     used_routes = state.get("used_routes",[])
@@ -192,13 +213,16 @@ def supervisor_node(state: AgentState):
     }
 
 def router(state: AgentState):
+    """Return the supervisor-selected route key for conditional edges."""
     route = state["route"]
     return route
 
 def format_docs(documents):
+    """Concatenate retrieved document chunks into a single context string."""
     return "\n\n".join(document.page_content for document in documents)
 
 def rag_node(state: AgentState):
+    """Retrieve internal documents and generate a grounded draft answer."""
     question = state["question"]
     retrieved_docs = retriever.invoke(question)
     context = format_docs(retrieved_docs)
@@ -227,6 +251,7 @@ def rag_node(state: AgentState):
     }
 
 def llm_node(state: AgentState):
+    """Answer general-knowledge questions directly with the LLM."""
     question = state["question"]
     prompt = f"""
                 Answer the following question using your general knowledge.
@@ -247,6 +272,7 @@ def llm_node(state: AgentState):
     }
 
 def web_node(state: AgentState):
+    """Search the live web with Tavily and synthesize a draft answer."""
     question = state["question"]
     search_result = web_search.invoke( { "query": question} )
 
@@ -302,6 +328,7 @@ def web_node(state: AgentState):
      }
 
 def validator_node(state: AgentState):
+    """Score the draft answer for relevance, correctness, and grounding."""
     question = state["question"]
     route = state["route"]
     answer = state["draft_answer"]
@@ -388,6 +415,7 @@ def validator_node(state: AgentState):
     }
 
 def validation_router(state: AgentState):
+    """Route to Final on pass, Failed after max retries, or back to Supervisor."""
     if state["validation_passed"]:
         return "Final"
 
@@ -397,17 +425,24 @@ def validation_router(state: AgentState):
     return "Supervisor"  
 
 def final_node(state: AgentState):
+    """Promote the validated draft answer to final_answer."""
     answer = state["draft_answer"]
     return { "final_answer": answer }
 
 def failed_node(state: AgentState):
+    """Return a fallback message when all validation attempts are exhausted."""
     message = (
         "The system could not generate a sufficiently "
         "validated answer after multiple attempts."
     )
     return { "final_answer": message }
 
+# -----------------------------------------------------------------------------
+# 8. Build the Graph
+# -----------------------------------------------------------------------------
 workflow = StateGraph(AgentState)
+
+# Add Nodes
 workflow.add_node("Supervisor",supervisor_node)
 workflow.add_node("RAG",rag_node)
 workflow.add_node("LLM",llm_node)
@@ -416,6 +451,7 @@ workflow.add_node("Validator",validator_node)
 workflow.add_node("Final",final_node)
 workflow.add_node("Failed",failed_node)
 
+# Flow Edges
 workflow.add_edge(START,"Supervisor")
 workflow.add_conditional_edges(
     "Supervisor",
@@ -441,9 +477,15 @@ workflow.add_conditional_edges(
 )
 workflow.add_edge("Final",END)
 workflow.add_edge("Failed",END)
+
+# Compile
 app = workflow.compile()
 
+# -----------------------------------------------------------------------------
+# 9. Run the Workflow
+# -----------------------------------------------------------------------------
 def ask_agent(question: str):
+    """Initialize AgentState and invoke the supervisor-validator workflow."""
     initial_state = {
         "question": question,
         "attempts": 0,

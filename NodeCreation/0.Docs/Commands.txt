@@ -1,6 +1,6 @@
 > deactivate
 > rm -rf .venv
-> uv venv --python 3.10
+> uv venv --python 3.12
 > source .venv/bin/activate
 > python --version   # 3.10.x
 > uv pip install -r requirements.txt
